@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Asistencia</title>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f6f8;
+    color: #1f2937;
+  }
+
+  .header {
+    background: #3b82f6;
+    color: white;
+    padding: 14px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 1.3rem;
+    border-radius: 0 0 10px 10px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+  }
+
+  .search-container {
+    text-align: center;
+    margin: 14px auto;
+  }
+
+  #search {
+    width: 92%;
+    max-width: 480px;
+    padding: 10px 12px;
+    font-size: 0.95rem;
+    border-radius: 8px;
+    border: 1px solid #d1d5db;
+  }
+
+  .progress-container {
+    width: 92%;
+    max-width: 480px;
+    margin: 10px auto 20px auto;
+    text-align: center;
+  }
+
+  .progress-label {
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .progress-bar {
+    height: 22px;
+    width: 0%;
+    border-radius: 11px;
+    line-height: 22px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: width 0.6s ease, background-color 0.4s ease;
+  }
+
+  .ok {
+    background: #16a34a;
+    color: white;
+  }
+
+  .pendiente {
+    background: #3b82f6;
+    color: white;
+  }
+
+  #mensajeQuorum {
+    margin-top: 6px;
+    font-weight: 700;
+    color: #16a34a;
+    display: none;
+  }
+
+  .lista {
+    width: 92%;
+    max-width: 480px;
+    margin: 0 auto 30px auto;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+
+  .usuario {
+    padding: 10px 14px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 0.95rem;
+  }
+
+  .usuario:last-child {
+    border-bottom: none;
+  }
+
+  .usuario.presente {
+    color: #16a34a;
+    font-weight: 600;
+  }
+
+  .highlight {
+    background: #fde68a;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">📋 Control de Asistencia</div>
+
+<div class="search-container">
+  <input type="text" id="search" placeholder="Buscar por nombre...">
+</div>
+
+<div class="progress-container">
+  <div class="progress-label">Asistencia General</div>
+  <div id="progressBar" class="progress-bar pendiente">0 / 0</div>
+  <div id="mensajeQuorum">✅ Quórum alcanzado</div>
+</div>
+
+<div class="lista" id="listaUsuarios"></div>
+
+<!-- Firebase compat -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+  /* 🔑 Firebase */
+  const firebaseConfig = {
+    apiKey: "AIzaSyDqyTJMHpPVeoQuV1xFFPWPCxkZpaQiGv0",
+    authDomain: "proyecto-asistencia-4b6ba.firebaseapp.com",
+    projectId: "proyecto-asistencia-4b6ba",
+    storageBucket: "proyecto-asistencia-4b6ba.firebasestorage.app",
+    messagingSenderId: "185333223533",
+    appId: "1:185333223533:web:fcf2472f517c4a6dfdaf64"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  const listaEl = document.getElementById("listaUsuarios");
+  const progressBar = document.getElementById("progressBar");
+  const mensajeQuorum = document.getElementById("mensajeQuorum");
+  const searchInput = document.getElementById("search");
+
+  let usuarios = [];
+  const QUORUM_MINIMO = 63;
+
+  db.collection("usuarios").onSnapshot(snapshot => {
+    usuarios = snapshot.docs.map(d => d.data());
+    render();
+  });
+
+  function render() {
+    listaEl.innerHTML = "";
+
+    const texto = searchInput.value.toLowerCase();
+    let presentes = 0;
+
+    usuarios
+      .sort((a, b) => a.nombre.localeCompare(b.nombre))
+      .forEach(u => {
+        if (u.asistencia) presentes++;
+
+        if (texto && !u.nombre.toLowerCase().includes(texto)) return;
+
+        const div = document.createElement("div");
+        div.className = "usuario" + (u.asistencia ? " presente" : "");
+        div.textContent = u.nombre;
+
+        if (texto) div.classList.add("highlight");
+
+        listaEl.appendChild(div);
+      });
+
+    /* 📊 Barra basada en TODOS los usuarios */
+    const total = usuarios.length;
+    const porcentaje = total === 0 ? 0 : Math.round((presentes / total) * 100);
+
+    progressBar.style.width = porcentaje + "%";
+    progressBar.textContent = `${presentes} / ${total}`;
+
+    /* ✅ Quórum independiente */
+    if (presentes >= QUORUM_MINIMO) {
+      progressBar.className = "progress-bar ok";
+      mensajeQuorum.style.display = "block";
+    } else {
+      progressBar.className = "progress-bar pendiente";
+      mensajeQuorum.style.display = "none";
+    }
+  }
+
+  searchInput.addEventListener("input", render);
+</script>
+
+</body>
+</html>
